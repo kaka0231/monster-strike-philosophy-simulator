@@ -1,0 +1,6 @@
+{
+  "name": "滅絶フィロソフィア 彈珠路線模擬器",
+  "description": "怪物彈珠滅絶關卡「フィロソフィア（滅国の大法官）」專用 1:1 盤面比例與精準反射角度路線模擬練習器。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
