@@ -1105,8 +1105,8 @@ export default function App() {
               </div>
             )}
 
-            {/* Enlarged Monster Strike Mobile Screen Frame (640:792 exact 1:1 battlefield) */}
-            <div className="w-full max-w-[660px] overflow-hidden rounded-xl border border-[#2A3347] bg-[#0D1119] shadow-2xl">
+            {/* Monster Strike Mobile Screen Frame (640:792 exact 1:1 battlefield, scaled to 80%) */}
+            <div className="w-full max-w-[528px] overflow-hidden rounded-xl border border-[#2A3347] bg-[#0D1119] shadow-2xl">
               {/* Authentic Game Top Battle HUD */}
               <div className="border-b border-[#252E42] bg-[#131824] px-3.5 py-2.5">
                 <div className="flex items-center justify-between text-xs">
