@@ -308,12 +308,50 @@ export default function App() {
     };
   }, []);
 
-  // Keyboard precision controls
+  // Keyboard precision controls & 1-8 stage switching
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (activeTab !== 'simulator') return;
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      // Number keys 1-8 (top row & numpad) switch stages; pressing 6/7 again toggles A/B
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        const digitMatch = /^(?:Digit|Numpad)([1-8])$/.exec(e.code);
+        const battleNum = digitMatch
+          ? Number(digitMatch[1])
+          : /^[1-8]$/.test(e.key)
+          ? Number(e.key)
+          : null;
+        if (battleNum !== null) {
+          e.preventDefault();
+          const matchingIndices = PHILOSOPHIA_STAGES.reduce<number[]>((acc, st, i) => {
+            if (st.battleNumber === battleNum) acc.push(i);
+            return acc;
+          }, []);
+          if (matchingIndices.length > 0) {
+            const currentPos = matchingIndices.indexOf(stageIndex);
+            const nextIdx =
+              currentPos >= 0
+                ? matchingIndices[(currentPos + 1) % matchingIndices.length]
+                : matchingIndices[0];
+            loadStage(nextIdx, false);
+            if (activeTab !== 'simulator') {
+              setActiveTab('simulator');
+            }
+          }
+          return;
+        }
+      }
+
+      if (activeTab !== 'simulator') return;
 
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
@@ -332,7 +370,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTab, handleTogglePlayback]);
+  }, [activeTab, handleTogglePlayback, loadStage, stageIndex]);
 
   // Handlers for ally & enemy updates
   const handleAngleChange = useCallback(
@@ -652,9 +690,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#0B0E14] text-[#E6E9F0] flex flex-col">
-      {/* Top Bar Contract: 3 exact zones separated by gap-8 */}
+      {/* Top Bar Contract: Header with Navigation + Integrated 1-8 Stage Switcher */}
       <header className="sticky top-0 z-30 border-b border-[#1D2433] bg-[#0D1119]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-8 px-5 py-3.5">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-6 px-5 py-2.5">
           {/* Zone 1: Single-line brand wordmark */}
           <button
             type="button"
@@ -706,11 +744,65 @@ export default function App() {
             <button
               type="button"
               onClick={handleResetStage}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#E5B85C] px-4 py-2 text-xs font-semibold text-[#0B0E14] transition-colors hover:bg-[#F0C76B] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#E5B85C] px-3.5 py-1.5 text-xs font-semibold text-[#0B0E14] transition-colors hover:bg-[#F0C76B] whitespace-nowrap shrink-0"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               重置盤面
             </button>
+          </div>
+        </div>
+
+        {/* Integrated Stage Switcher Strip (Keys 1–8) */}
+        <div className="border-t border-[#1A2130] bg-[#0B0F17]/90">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-5 py-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-[11px] font-semibold text-[#CBD5E1] whitespace-nowrap">
+                關卡選擇
+              </span>
+              {PHILOSOPHIA_STAGES.map((st, idx) => {
+                const selected = idx === stageIndex && activeTab === 'simulator';
+                const hasVariants =
+                  PHILOSOPHIA_STAGES.filter((item) => item.battleNumber === st.battleNumber)
+                    .length > 1;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    title={
+                      hasVariants
+                        ? `快捷鍵 ${st.battleNumber}（再按一次切換 A/B）`
+                        : `快捷鍵 ${st.battleNumber}`
+                    }
+                    onClick={() => {
+                      loadStage(idx, false);
+                      if (activeTab !== 'simulator') setActiveTab('simulator');
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      selected
+                        ? 'bg-[#E5B85C] text-[#0B0E14]'
+                        : 'bg-[#191F2E] text-[#94A3B8] hover:bg-[#232B3E] hover:text-[#F1F5F9]'
+                    }`}
+                  >
+                    <span
+                      className={`font-mono-num text-[10px] ${
+                        selected ? 'text-[#0B0E14]/70' : 'text-[#64748B]'
+                      }`}
+                    >
+                      {st.battleNumber}
+                    </span>
+                    <span>{st.shortTitle}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:flex items-center gap-2 text-[11px] text-[#94A3B8] whitespace-nowrap">
+              <span className="font-semibold text-[#F1F5F9]">{stage.title}</span>
+              <span className="text-[#475569]">·</span>
+              <span>
+                {stage.difficulty} · {stage.hasHcw ? 'HCW 啟用' : '基礎連結'}
+              </span>
+            </div>
           </div>
         </div>
       </header>
@@ -736,46 +828,12 @@ export default function App() {
         </main>
       )}
 
-      {/* Primary Simulator Workspace: Top Stage Bar + Enlarged 2-Column Arena & Controls + Bottom Info Grid */}
+      {/* Primary Simulator Workspace: Enlarged 2-Column Arena & Controls + Bottom Info Grid */}
       {activeTab === 'simulator' && (
         <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 px-4 py-4">
-          {/* TOP BAR: Direct One-Click Stage Switcher */}
-          <section className="rounded-lg border border-[#1E2534] bg-[#121620] px-4 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-xs font-semibold text-[#CBD5E1] whitespace-nowrap">
-                  關卡選擇
-                </span>
-                {PHILOSOPHIA_STAGES.map((st, idx) => {
-                  const selected = idx === stageIndex;
-                  return (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => loadStage(idx, false)}
-                      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                        selected
-                          ? 'bg-[#E5B85C] text-[#0B0E14]'
-                          : 'bg-[#191F2E] text-[#94A3B8] hover:bg-[#232B3E] hover:text-[#F1F5F9]'
-                      }`}
-                    >
-                      {st.shortTitle}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-2 text-[11px] text-[#94A3B8] whitespace-nowrap">
-                <span className="font-semibold text-[#F1F5F9]">{stage.title}</span>
-                <span className="text-[#475569]">·</span>
-                <span>
-                  {stage.difficulty} · {stage.hasHcw ? 'HCW 啟用' : '基礎連結'}
-                </span>
-              </div>
-            </div>
-
-            {stage.awakenedEnemies && (
-              <div className="mt-2.5 flex max-w-sm items-center gap-1 rounded-md border border-[#1E2534] bg-[#0D1119] p-1">
+          {stage.awakenedEnemies && (
+            <section className="rounded-lg border border-[#1E2534] bg-[#121620] px-4 py-2.5">
+              <div className="flex max-w-sm items-center gap-1 rounded-md border border-[#1E2534] bg-[#0D1119] p-1">
                 <button
                   type="button"
                   onClick={() => loadStage(stageIndex, false)}
@@ -799,8 +857,8 @@ export default function App() {
                   覺醒後（首領削血）
                 </button>
               </div>
-            )}
-          </section>
+            </section>
+          )}
 
           {/* ENLARGED 2-COLUMN WORKSPACE: Large Arena + Right Angle/Solver Panel */}
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_370px] xl:grid-cols-[minmax(0,1fr)_400px]">
@@ -1167,7 +1225,7 @@ export default function App() {
             </div>
 
             <p className="mt-2 text-center text-[11px] text-[#64748B]">
-              操作提示：在盤面任意處「反方向拉扯」即可像實機一樣瞄準 · 直接拖曳彈珠可立即移動位置 · 鍵盤 ←/→ 微調角度（Shift 0.1°）· Space 發射
+              操作提示：在盤面任意處「反方向拉扯」即可像實機一樣瞄準 · 直接拖曳彈珠可立即移動位置 · 鍵盤 1–8 切換關卡（6/7 重按切換 A/B）· ←/→ 微調角度（Shift 0.1°）· Space 發射
             </p>
           </section>
 
